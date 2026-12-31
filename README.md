@@ -1,5 +1,7 @@
 # 앨범에 저장 · MediaSave for iOS
 
+> **8.1 Beta 1 · 사전 릴리스** — [베타 안내 및 테스트 방법](docs/release-v8.1-beta.1.md) · [정식 버전 8.0](https://github.com/Pfeiffer1316/MediaSave/releases/tag/v8.0)
+
 iPhone에서 **공유 → 앨범에 저장**을 선택하면 게시물의 사진이나 동영상을 사진 앱에 저장합니다. 저장이 끝나면 공유한 링크에 해당하는 앱으로 돌아갑니다. **8.1에서는 a-Shell에 다운로드 진행률과 사진 앱 저장 상태가 표시됩니다.**
 
 | 설치 대상 | 받을 파일 | 구성 |
