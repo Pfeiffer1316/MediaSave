@@ -1,4 +1,4 @@
-"""MediaSave for a-Shell. 8.1 Beta 2 · optional Instagram web view in MediaSaveIG78."""
+"""MediaSave for a-Shell. 8.1 Beta 3 · optional Instagram web view in MediaSaveIG78."""
 import base64
 import html
 import json
@@ -283,7 +283,7 @@ def suffix(path,kind):
         if b[4:12]==b'ftypavif': return '.avif'
     raise ValueError('파일 형식이 올바르지 않습니다.')
 
-STATUS_RGB = (164, 229, 88)
+STATUS_RGB = (182, 216, 11)
 
 
 def terminal_output():

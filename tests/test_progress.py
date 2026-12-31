@@ -37,7 +37,7 @@ class Progress(unittest.TestCase):
     @patch.dict(os.environ, TERM='xterm-256color', NO_COLOR='')
     @patch.object(sys, 'platform', 'ios')
     def test_only_active_phase_and_completion_phrases_use_color(self):
-        tint = '\033[38;2;164;229;88m'
+        tint = '\033[38;2;182;216;11m'
         reset = '\033[39m'
         for label in ('사진', '영상', '음성'):
             with self.subTest(label=label), redirect_stdout(StringIO()) as out:
@@ -57,7 +57,7 @@ class Progress(unittest.TestCase):
     @patch.dict(os.environ, TERM='xterm-256color', NO_COLOR='')
     @patch.object(sys, 'platform', 'ios')
     def test_color_resets_before_retry_and_photos_receipt(self):
-        tint = '\033[38;2;164;229;88m'
+        tint = '\033[38;2;182;216;11m'
         reset = '\033[39m'
         data = b'\xff\xd8\xff' + bytes(8192)
         rows = [('image', 'one', 'retry'), ('image', 'two', None)]
