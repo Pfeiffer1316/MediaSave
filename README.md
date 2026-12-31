@@ -1,13 +1,13 @@
 # 앨범에 저장 · MediaSave for iOS
 
-> **8.1 Beta 1 · 사전 릴리스** — [베타 안내 및 테스트 방법](docs/release-v8.1-beta.1.md) · [정식 버전 8.0](https://github.com/Pfeiffer1316/MediaSave/releases/tag/v8.0)
+> **8.1 Beta 2 · 사전 릴리스** — [베타 안내 및 테스트 방법](docs/release-v8.1-beta.2.md) · [정식 버전 8.0](https://github.com/Pfeiffer1316/MediaSave/releases/tag/v8.0)
 
 iPhone에서 **공유 → 앨범에 저장**을 선택하면 게시물의 사진이나 동영상을 사진 앱에 저장합니다. 저장이 끝나면 공유한 링크에 해당하는 앱으로 돌아갑니다. **8.1에서는 a-Shell에 다운로드 진행률과 사진 앱 저장 상태가 표시됩니다.**
 
 | 설치 대상 | 받을 파일 | 구성 |
 | --- | --- | --- |
 | 처음 설치 | [8.1 전체 설치 ZIP](downloads/MediaSave-iOS-8.1.zip?raw=true) | 단축어 2개, Python 파일, Scriptable 스크립트 |
-| 8.0 사용자 | [8.1 업데이트 ZIP](downloads/AlbumSave-8.1.zip?raw=true) | Python 파일, 교체 안내 |
+| 8.0 또는 8.1 베타 1 사용자 | [8.1 업데이트 ZIP](downloads/AlbumSave-8.1.zip?raw=true) | Python 파일, 교체 안내 |
 
 [업데이트 공지](CHANGELOG.md) · [설치 안내](docs/install-ko.txt) · [문제 해결](docs/troubleshooting.md) · [파일 검증](docs/source.md)
 
@@ -45,12 +45,13 @@ iPhone에 **단축어**, **a-Shell 일반판**, **Scriptable**을 설치하고 �
     └── MediaSave/       ← 보조 단축어에서 선택
 ```
 
-## 8.0에서 업데이트하기
+## 8.0 또는 8.1 베타 1에서 업데이트하기
 
 저장 작업이 끝나면 업데이트 ZIP을 풀어 `MediaSave.py`만 **나의 iPhone → a-Shell** 바로 아래에 대치합니다. `MediaSave` 폴더는 다운로드 전용입니다. 기존 단축어와 Scriptable 스크립트를 그대로 사용합니다. [업데이트 안내](docs/upgrade-ko.txt)
 
 ## 진행 표시 읽기
 
+- **글자색** — ‘사진 다운로드 중’, ‘영상 다운로드 중’, ‘음성 다운로드 중’과 ‘완료’로 끝나는 상태 문구만 연두색입니다. 순번, 진행률, 파일 개수, 병합 안내와 오류 메시지는 기본색을 유지합니다.
 - **사진이나 영상 여러 개** — `2/5 영상 다운로드 중… 42%`는 두 번째 파일을 42% 받았다는 뜻입니다.
 - **YouTube** — 영상과 음성을 따로 받을 때 각 트랙의 진행률을 표시합니다. 두 파일을 합치거나 변환하는 동안에는 작업 이름을 표시합니다.
 - **전체 용량을 알 수 없는 파일** — 예상 크기가 있으면 `약 42%`, 크기 정보가 없으면 받은 용량을 표시합니다. 작은 파일은 바로 100%로 표시될 수 있습니다.

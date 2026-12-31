@@ -3,6 +3,7 @@ import base64
 from contextlib import redirect_stdout
 from io import BytesIO, StringIO
 import json
+import os
 from pathlib import Path
 import sys
 from tempfile import TemporaryDirectory
@@ -32,6 +33,67 @@ class Progress(unittest.TestCase):
         ):
             context.start()
             self.addCleanup(context.stop)
+
+    @patch.dict(os.environ, TERM='xterm-256color', NO_COLOR='')
+    @patch.object(sys, 'platform', 'ios')
+    def test_only_active_phase_and_completion_phrases_use_color(self):
+        tint = '\033[38;2;164;229;88m'
+        reset = '\033[39m'
+        for label in ('사진', '영상', '음성'):
+            with self.subTest(label=label), redirect_stdout(StringIO()) as out:
+                progress = ms.DownloadProgress(label)
+                progress.position = '2/3 '
+                progress.update(2, 5)
+                progress.close(success=True)
+                ms.report_downloads(2, 3)
+                ms.report_downloads(3, 3)
+                self.assertEqual(out.getvalue(), (
+                    f'\r2/3 {tint}{label} 다운로드 중{reset}… 40%\033[K'
+                    f'\r2/3 {label} 다운로드 · 100%\033[K\n'
+                    '일부 다운로드 성공 · 3개 중 2개\n'
+                    f'{tint}다운로드 완료{reset} · 3개\n'
+                ))
+
+    @patch.dict(os.environ, TERM='xterm-256color', NO_COLOR='')
+    @patch.object(sys, 'platform', 'ios')
+    def test_color_resets_before_retry_and_photos_receipt(self):
+        tint = '\033[38;2;164;229;88m'
+        reset = '\033[39m'
+        data = b'\xff\xd8\xff' + bytes(8192)
+        rows = [('image', 'one', 'retry'), ('image', 'two', None)]
+        bundle = base64.b64encode(b'MediaSave7\nhttps://x.com/demo/status/123').decode()
+        with redirect_stdout(StringIO()) as out, patch.object(ms, 'x_media', return_value=rows), \
+                patch.object(ms, 'fetch', side_effect=[response(b'bad', 50), response(data), response(data)]), \
+                patch.object(ms.os, 'system', return_value=0):
+            self.assertEqual(ms.share(bundle), 0)
+            names = sorted(f.name for f in ms.ROOT.iterdir())
+            self.assertNotIn('사진 앱 저장 완료', out.getvalue())
+            receipt = base64.b64encode('\n'.join([names[0][:37], *names]).encode()).decode()
+            self.assertEqual(ms.after_save(receipt), 0)
+        self.assertEqual(out.getvalue(), (
+            'X 비로그인 · 미디어 확인 중…\n'
+            f'\r1/2 {tint}사진 다운로드 중{reset}… 6%\033[K\n'
+            '1/2 사진 · 다시 시도 중…\n'
+            f'\r1/2 {tint}사진 다운로드 중{reset}… 8.2 KB\033[K'
+            '\r1/2 사진 다운로드 · 100%\033[K\n'
+            f'\r2/2 {tint}사진 다운로드 중{reset}… 8.2 KB\033[K'
+            '\r2/2 사진 다운로드 · 100%\033[K\n'
+            f'{tint}다운로드 완료{reset} · 2개\n'
+            '사진 앱으로 전달 중… 2개\n'
+            f'{tint}사진 앱 저장 완료{reset} · 2개\n'
+            'MS-ASK · 전체 파일 삭제 여부를 선택하세요.\n'
+        ))
+
+    @patch.dict(os.environ, TERM='xterm-256color', NO_COLOR='')
+    def test_plain_output_and_color_opt_out(self):
+        with redirect_stdout(StringIO()) as out:
+            ms.report_downloads(1, 1)
+            with patch.object(sys, 'platform', 'ios'):
+                with patch.dict(os.environ, NO_COLOR='1'):
+                    ms.report_downloads(1, 1)
+                with patch.dict(os.environ, TERM='dumb'):
+                    ms.report_downloads(1, 1)
+        self.assertEqual(out.getvalue(), '다운로드 완료 · 1개\n' * 3)
 
     def test_share_then_receipt(self):
         data = b'\xff\xd8\xff' + bytes(256 * 1024 - 3)

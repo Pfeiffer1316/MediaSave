@@ -1,4 +1,4 @@
-"""MediaSave for a-Shell. 8.1 · optional Instagram web view in MediaSaveIG78."""
+"""MediaSave for a-Shell. 8.1 Beta 2 · optional Instagram web view in MediaSaveIG78."""
 import base64
 import html
 import json
@@ -283,14 +283,29 @@ def suffix(path,kind):
         if b[4:12]==b'ftypavif': return '.avif'
     raise ValueError('파일 형식이 올바르지 않습니다.')
 
+STATUS_RGB = (164, 229, 88)
+
+
+def terminal_output():
+    # a-Shell's embedded Python can report a non-TTY even in the app.
+    return (sys.platform == 'ios' or '/Containers/Data/Application/' in str(ROOT)
+            or getattr(sys.stdout, 'isatty', lambda: False)())
+
+
+def status_text(phrase):
+    """Color just the status phrase, restoring the normal foreground before any details."""
+    if not terminal_output() or os.getenv('NO_COLOR') or os.getenv('TERM') == 'dumb':
+        return phrase
+    red, green, blue = STATUS_RGB
+    return f'\033[38;2;{red};{green};{blue}m{phrase}\033[39m'
+
+
 class DownloadProgress:
     """Show one transfer at a time. Only the caller can confirm a whole post."""
     def __init__(self, label='영상'):
         self.label = label
         self.position = ''
-        # a-Shell's embedded Python can report a non-TTY even in the app.
-        self.inline = (sys.platform == 'ios' or '/Containers/Data/Application/' in str(ROOT)
-                       or getattr(sys.stdout, 'isatty', lambda: False)())
+        self.inline = terminal_output()
         self.last = ''
         self.next_update = 0
 
@@ -320,7 +335,8 @@ class DownloadProgress:
             return
         self.next_update = now + (0.25 if self.inline else 2)
         self.last = value
-        self._show(f'{self.label} 다운로드 중… {value}')
+        phase = status_text(f'{self.label} 다운로드 중')
+        self._show(f'{phase}… {value}')
 
     def close(self, success=False):
         if success:
@@ -350,19 +366,19 @@ def report_downloads(saved, expected):
     if expected and saved < expected:
         print(f'일부 다운로드 성공 · {expected}개 중 {saved}개', flush=True)
     else:
-        print(f'다운로드 완료 · {saved}개', flush=True)
+        print(status_text('다운로드 완료'), f'· {saved}개', flush=True)
 
 
 def download(row,tmp,referer,index=1,count=1):
     kind,url,backup=row
     label = '사진' if kind == 'image' else '영상'
-    if count > 1:
-        label = f'{index}/{count} {label}'
+    position = f'{index}/{count} ' if count > 1 else ''
     progress = DownloadProgress(label)
     for link in (url,backup):
         if not link: continue
+        progress.position = position
         if link != url:
-            print(f'{label} · 다시 시도 중…', flush=True)
+            print(f'{position}{label} · 다시 시도 중…', flush=True)
         try:
             with fetch(link,referer) as r, tmp.open('wb') as f:
                 length = r.headers.get('Content-Length')
@@ -985,7 +1001,7 @@ def after_save(data):
             print('MS-INCOMPLETE · 전체 파일의 사진 저장을 확인하지 못해 파일을 보관합니다.')
         else:
             verify_current(item)
-            print(f"사진 앱 저장 완료 · {len(item['saved'])}개", flush=True)
+            print(status_text('사진 앱 저장 완료'), f"· {len(item['saved'])}개", flush=True)
             item['approved_assets']=True
             if cleanup_enabled():
                 clean_snapshot(item)
@@ -1399,7 +1415,7 @@ def main():
         with YoutubeDL(opts()):
             pass
         ROOT.mkdir(parents=True,exist_ok=True)
-        print('MediaSave 8.1 준비 완료 · yt-dlp',yt_dlp.version.__version__,ROOT)
+        print(status_text('MediaSave 8.1 준비 완료'), '· yt-dlp', yt_dlp.version.__version__, ROOT)
         print('저장 후 복귀 · MediaSave7 앱 열기 · Instagram, YouTube, X')
         print('다운로드 진행률 표시 · YouTube 최고 해상도 우선')
         previous=yt_quality()
