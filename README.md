@@ -1,11 +1,11 @@
 # 앨범에 저장 · MediaSave for iOS
 
-iPhone에서 **공유 → 앨범에 저장**을 선택하면 게시물의 사진이나 동영상을 사진 앱에 저장합니다. 저장이 끝나면 공유한 링크에 해당하는 앱으로 돌아갑니다. v8.0부터는 릴스나 쇼츠의 게시물 주소를 다시 열지 않습니다.
+iPhone에서 **공유 → 앨범에 저장**을 선택하면 게시물의 사진이나 동영상을 사진 앱에 저장합니다. 저장이 끝나면 공유한 링크에 해당하는 앱으로 돌아갑니다. **8.1에서는 a-Shell에 다운로드 진행률과 사진 앱 저장 상태가 표시됩니다.**
 
 | 설치 대상 | 받을 파일 | 구성 |
 | --- | --- | --- |
-| 처음 설치하거나 7.7 이하를 사용 중인 경우 | [8.0 전체 설치 ZIP](downloads/MediaSave-iOS-8.0.zip?raw=true) | 단축어 2개, Python 파일, Scriptable 스크립트 |
-| 7.8 또는 7.9에서 업데이트하는 경우 | [8.0 업데이트 ZIP](downloads/AlbumSave-8.0.zip?raw=true) | 보조 단축어, Python 파일 |
+| 처음 설치 | [8.1 전체 설치 ZIP](downloads/MediaSave-iOS-8.1.zip?raw=true) | 단축어 2개, Python 파일, Scriptable 스크립트 |
+| 8.0 사용자 | [8.1 업데이트 ZIP](downloads/AlbumSave-8.1.zip?raw=true) | Python 파일, 교체 안내 |
 
 [업데이트 공지](CHANGELOG.md) · [설치 안내](docs/install-ko.txt) · [문제 해결](docs/troubleshooting.md) · [파일 검증](docs/source.md)
 
@@ -25,7 +25,7 @@ iPhone에서 **공유 → 앨범에 저장**을 선택하면 게시물의 사진
 iPhone에 **단축어**, **a-Shell 일반판**, **Scriptable**을 설치하고 한 번씩 열어 주세요. 이 구성은 a-Shell 일반판을 사용합니다. 파일 앱에서 전체 설치 ZIP을 한 번 탭해 압축을 풉니다.
 
 1. **Python 파일을 복사합니다.** `MediaSave.py`를 **나의 iPhone → a-Shell** 바로 아래에 둡니다. 이름 끝에 숫자나 `.txt`가 붙지 않았는지 확인하세요.
-2. **준비 상태를 확인합니다.** a-Shell에서 아래 명령을 한 줄씩 실행하세요. `MediaSave 8.0 준비 완료`가 표시되면 임시 저장용 `MediaSave` 폴더가 만들어집니다.
+2. **준비 상태를 확인합니다.** a-Shell에서 아래 명령을 한 줄씩 실행하세요. `MediaSave 8.1 준비 완료`가 표시되면 임시 저장용 `MediaSave` 폴더가 만들어집니다.
 
    ```sh
    pip install -U --progress-bar off yt-dlp
@@ -43,14 +43,16 @@ iPhone에 **단축어**, **a-Shell 일반판**, **Scriptable**을 설치하고 �
     └── MediaSave/       ← 보조 단축어에서 선택
 ```
 
-## 7.8 또는 7.9에서 업데이트하기
+## 8.0에서 업데이트하기
 
-진행 중인 저장 작업이 끝난 뒤 업데이트 ZIP에 있는 **두 파일을 모두 대치**하세요. 공유 단축어와 Scriptable은 기존 것을 사용합니다. [자세한 업데이트 방법](docs/upgrade-ko.txt)
+저장 작업이 끝나면 업데이트 ZIP을 풀어 `MediaSave.py`만 **나의 iPhone → a-Shell** 바로 아래에 대치합니다. `MediaSave` 폴더는 다운로드 전용입니다. 기존 단축어와 Scriptable 스크립트를 그대로 사용합니다. [업데이트 안내](docs/upgrade-ko.txt)
 
-| 파일 | 대치 위치 |
-| --- | --- |
-| `MediaSave.py` | 나의 iPhone → a-Shell 바로 아래 |
-| `MediaSave7.shortcut` | 기존 보조 단축어 `MediaSave7`. 구성 화면에서 `a-Shell → MediaSave` 선택 |
+## 진행 표시 읽기
+
+- **사진이나 영상 여러 개** — `2/5 영상 다운로드 중… 42%`는 두 번째 파일을 42% 받았다는 뜻입니다.
+- **YouTube** — 영상과 음성을 따로 받을 때 각 트랙의 진행률을 표시합니다. 두 파일을 합치거나 변환하는 동안에는 작업 이름을 표시합니다.
+- **전체 용량을 알 수 없는 파일** — 예상 크기가 있으면 `약 42%`, 크기 정보가 없으면 받은 용량을 표시합니다. 작은 파일은 바로 100%로 표시될 수 있습니다.
+- **저장 확인** — `다운로드 완료`는 a-Shell에 파일이 준비된 단계입니다. 단축어에서 사진 저장 결과를 돌려주면 `사진 앱 저장 완료`가 표시됩니다.
 
 ## 사용 방법과 권한
 

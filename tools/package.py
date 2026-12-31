@@ -1,4 +1,4 @@
-"""Build the v8.0 offline packages from the signed files. No network or credentials."""
+"""Build the v8.1 offline packages from the signed files. No network or credentials."""
 from hashlib import sha256
 import json
 from pathlib import Path
@@ -6,8 +6,8 @@ from zipfile import ZipFile, ZipInfo, ZIP_DEFLATED
 
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / 'downloads'
-FULL = 'MediaSave-iOS-8.0.zip'
-UPDATE = 'AlbumSave-8.0.zip'
+FULL = 'MediaSave-iOS-8.1.zip'
+UPDATE = 'AlbumSave-8.1.zip'
 INSTALL_FILES = {
     'MediaSave.py': 'src/MediaSave.py',
     'MediaSave7.shortcut': 'install/MediaSave7.shortcut',
@@ -17,7 +17,6 @@ INSTALL_FILES = {
 }
 UPDATE_FILES = {
     'MediaSave.py': 'src/MediaSave.py',
-    'MediaSave7.shortcut': 'install/MediaSave7.shortcut',
     '설치안내.txt': 'docs/upgrade-ko.txt',
 }
 
@@ -33,7 +32,7 @@ def validate_inputs():
 def pack(dest, files):
     with ZipFile(dest, 'w') as z:
         for name, path in files.items():
-            info = ZipInfo(name, date_time=(2026, 12, 28, 2, 7, 0))
+            info = ZipInfo(name, date_time=(2026, 12, 31, 3, 0, 0))
             info.compress_type = ZIP_DEFLATED
             info.create_system = 3
             info.external_attr = 0o100644 << 16

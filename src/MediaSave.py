@@ -1,4 +1,4 @@
-"""MediaSave for a-Shell. 8.0 · optional Instagram web view in MediaSaveIG78."""
+"""MediaSave for a-Shell. 8.1 · optional Instagram web view in MediaSaveIG78."""
 import base64
 import html
 import json
@@ -9,6 +9,7 @@ import shutil
 import shlex
 import sys
 import tempfile
+import time
 import urllib.parse as up
 import urllib.request as ur
 from datetime import datetime
@@ -282,18 +283,104 @@ def suffix(path,kind):
         if b[4:12]==b'ftypavif': return '.avif'
     raise ValueError('파일 형식이 올바르지 않습니다.')
 
-def download(row,tmp,referer):
+class DownloadProgress:
+    """Show one transfer at a time. Only the caller can confirm a whole post."""
+    def __init__(self, label='영상'):
+        self.label = label
+        self.position = ''
+        # a-Shell's embedded Python can report a non-TTY even in the app.
+        self.inline = (sys.platform == 'ios' or '/Containers/Data/Application/' in str(ROOT)
+                       or getattr(sys.stdout, 'isatty', lambda: False)())
+        self.last = ''
+        self.next_update = 0
+
+    def _show(self, message, final=False):
+        message = self.position + message
+        if self.inline:
+            print('\r' + message + '\033[K', end='\n' if final else '', flush=True)
+        else:
+            print(message, flush=True)
+
+    def update(self, received, total=None, estimate=None):
+        now = time.monotonic()
+        if now < self.next_update:
+            return
+        # Reserve 100% for the end of the transfer, including unknown lengths.
+        size = total or estimate
+        if size and size > 0:
+            percent = min(99, int(100 * received / size))
+            value = ('' if total else '약 ') + f'{percent}%'
+        elif received < 1000:
+            value = f'{received} B'
+        elif received < 1_000_000:
+            value = f'{received / 1000:.1f} KB'
+        else:
+            value = f'{received / 1_000_000:.1f} MB'
+        if value == self.last:
+            return
+        self.next_update = now + (0.25 if self.inline else 2)
+        self.last = value
+        self._show(f'{self.label} 다운로드 중… {value}')
+
+    def close(self, success=False):
+        if success:
+            self._show(f'{self.label} 다운로드 · 100%', final=True)
+        elif self.inline and self.last:
+            print(flush=True)
+        self.position = ''
+        self.last = ''
+        self.next_update = 0
+
+    def hook(self, event):
+        # Never print yt-dlp's raw event, which may contain media URLs and cookies.
+        status = event.get('status')
+        info = event.get('info_dict') or {}
+        index = info.get('playlist_index')
+        count = info.get('playlist_count') or info.get('n_entries')
+        if isinstance(index, int) and isinstance(count, int) and 1 <= index <= count and count > 1:
+            self.position = f'{index}/{count} '
+        if status == 'downloading':
+            self.update(event.get('downloaded_bytes') or 0, event.get('total_bytes'),
+                        event.get('total_bytes_estimate'))
+        elif status in ('finished', 'error'):
+            self.close(success=status == 'finished')
+
+
+def report_downloads(saved, expected):
+    if expected and saved < expected:
+        print(f'일부 다운로드 성공 · {expected}개 중 {saved}개', flush=True)
+    else:
+        print(f'다운로드 완료 · {saved}개', flush=True)
+
+
+def download(row,tmp,referer,index=1,count=1):
     kind,url,backup=row
+    label = '사진' if kind == 'image' else '영상'
+    if count > 1:
+        label = f'{index}/{count} {label}'
+    progress = DownloadProgress(label)
     for link in (url,backup):
         if not link: continue
+        if link != url:
+            print(f'{label} · 다시 시도 중…', flush=True)
         try:
             with fetch(link,referer) as r, tmp.open('wb') as f:
-                shutil.copyfileobj(r,f,256*1024)
-                if r.headers.get('Content-Length') and f.tell()!=int(r.headers['Content-Length']):
+                length = r.headers.get('Content-Length')
+                total = int(length) if length else None
+                received = 0
+                while chunk := r.read(64 * 1024):
+                    received += f.write(chunk)
+                    if not total or received < total:
+                        progress.update(received, total)
+                if total is not None and received != total:
                     raise IOError('미완료')
-            return suffix(tmp,kind)
+            ext = suffix(tmp,kind)
         except Exception:
+            progress.close()
             if not backup or link==backup: raise
+        else:
+            progress.close(success=True)
+            return ext
 
 def opts(**kw):
     return dict(quiet=True,no_warnings=True,noprogress=True,cachedir=False,
@@ -491,6 +578,8 @@ def yt_build(folder,video,audio,duration):
         verified=yt_inspect(src,video,duration)
         if verified:
             return src,verified,'원본 MP4'
+    if split:
+        print('영상과 음성 합치는 중…', flush=True)
     output=folder/'result.mp4'
     # Use only trusted temporary paths. Never change the process working
     # directory, which a-Shell may share between running commands.
@@ -513,8 +602,9 @@ def yt_build(folder,video,audio,duration):
     output.unlink(missing_ok=True)
     return None
 
-def yt_fetch(y,folder,name,info,fmt):
+def yt_fetch(y,folder,name,info,fmt,progress):
     target=folder/name
+    progress.label = '음성' if name == 'audio.src' else '영상'
     # A failed format must never leave a partial file for a different format.
     with tempfile.TemporaryDirectory(dir=folder) as td:
         path=Path(td)/'stream'
@@ -531,6 +621,9 @@ def yt_fetch(y,folder,name,info,fmt):
             if reason(exc) in LOCAL or throttled(exc):
                 raise
             return False
+        finally:
+            # Some downloaders abort without sending a final hook.
+            progress.close()
 
 def yt_quality(saved=None):
     # Persist only the quality of the last finished MP4. No titles, links,
@@ -550,7 +643,9 @@ def yt_quality(saved=None):
 
 def youtube_video(url,folder,jar):
     folder=folder.resolve()
+    progress = DownloadProgress()
     config=opts(format='bv*/b',fixup='never',hls_prefer_native=True,overwrites=True,
+                progress_hooks=[progress.hook],
                 skip_unavailable_fragments=False,fragment_retries=2,js_runtimes={'node':{}})
     if not jar:
         config.update(extractor_args={'youtube':{'player_client':['default','android_vr']}})
@@ -565,13 +660,13 @@ def youtube_video(url,folder,jar):
         audio=None
         audio_list=iter(audios)
         for video in videos:
-            print('YT ·',yt_codec(video),'영상 다운로드 중…',flush=True)
-            if not yt_fetch(y,folder,'video.src',info,video):
+            print('YT ·',yt_codec(video),'영상 요청 중…',flush=True)
+            if not yt_fetch(y,folder,'video.src',info,video,progress):
                 continue
             combined=yt_has_audio(video)
             if not combined and not audio:
-                print('YT · 음성 다운로드 중…',flush=True)
-                audio=next((a for a in audio_list if yt_fetch(y,folder,'audio.src',info,a)),None)
+                print('YT · 음성 요청 중…',flush=True)
+                audio=next((a for a in audio_list if yt_fetch(y,folder,'audio.src',info,a,progress)),None)
                 if not audio:
                     error='YT-AUDIO · '+size+' 영상에 합칠 음성을 받지 못했습니다.'
                     continue
@@ -593,10 +688,10 @@ def youtube_video(url,folder,jar):
 def videos(url,folder,site,jar=None):
     if site=='YT':
         return youtube_video(url,folder,jar)
-    # Keep the existing X and Instagram fallback unchanged.
+    progress = DownloadProgress()
     fmt='b[ext=mp4][vcodec^=avc1][protocol=https]/b[ext=mp4][protocol=https]/b[ext=mp4]'
     config=opts(outtmpl=str(folder/'clip-%(autonumber)03d.%(ext)s'),format=fmt,
-                fixup='never',hls_prefer_native=True,overwrites=True)
+                fixup='never',hls_prefer_native=True,overwrites=True,progress_hooks=[progress.hook])
     if site=='IG':
         config.update(retries=0,extractor_retries=0,fragment_retries=0)
     try:
@@ -606,6 +701,8 @@ def videos(url,folder,site,jar=None):
         if site=='IG' and throttled(exc): raise SlowDown() from None
         if not list(folder.glob('clip-*.mp4')):
             raise
+    finally:
+        progress.close()
     return sorted(folder.glob('clip-*.mp4'))
 
 # MediaSave7 is the fixed, non-share-sheet receiver for album delivery.
@@ -623,7 +720,6 @@ def shortcut_name(value):
 # Only a completed Shortcuts save can create a one-time cleanup authorization.
 # The user chooses in Scriptable. All file operations stay in a-Shell.
 import stat
-import time
 PREFS = Path.home() / 'Library' / 'Application Support' / 'MediaSave78'
 TASKS = Path.home() / 'Library' / 'Caches' / 'MediaSave78'
 TASK_TTL = 1800
@@ -889,6 +985,7 @@ def after_save(data):
             print('MS-INCOMPLETE · 전체 파일의 사진 저장을 확인하지 못해 파일을 보관합니다.')
         else:
             verify_current(item)
+            print(f"사진 앱 저장 완료 · {len(item['saved'])}개", flush=True)
             item['approved_assets']=True
             if cleanup_enabled():
                 clean_snapshot(item)
@@ -951,7 +1048,7 @@ def to_photos(name,tag,link,count):
     # MS7-only fallback can use this code after saving without any cleanup.
     app=return_app_id(link)
     query=up.urlencode({'name':name,'input':'text','text':tag+' '+app},quote_via=up.quote)
-    print('사진 앱 전달 ·',name,'·',count,'개',flush=True)
+    print(f'사진 앱으로 전달 중… {count}개',flush=True)
     result=os.system('open "shortcuts://run-shortcut?'+query+'"')
     if result:
         print('MediaSave7을 열 수 없습니다. 단축어 이름을 확인하세요. 파일은 MediaSave에 남겼습니다.')
@@ -994,7 +1091,7 @@ def _run(text,callback_name=LEGACY_NAME):
     if web_first:
         print('IG-WEB · 웹에서 먼저 확인하도록 설정되어 있습니다.',flush=True)
         return ig_web(key,url,callback_name)
-    print(site, '세션 사용' if jar else '비로그인', '다운로드 중…',flush=True)
+    print(site, '세션 사용' if jar else '비로그인', '· 미디어 확인 중…',flush=True)
     ROOT.mkdir(parents=True,exist_ok=True)
     prefix=datetime.now().strftime('%Y%m%d-%H%M%S')+'-'+site+'-'+('media' if jar else key)+'-'+uuid4().hex[:6]
     saved=[]
@@ -1013,10 +1110,12 @@ def _run(text,callback_name=LEGACY_NAME):
                 rows=ig_media(key,url)
             if '/reel/' in url and not any(row[0]=='video' for row in rows):
                 rows=[]
+        expected = len(rows)
+        referer = ('https://x.com/' if site=='X' else IG) if jar else url
         for index,row in enumerate(rows,1):
             tmp=folder/'item'
             try:
-                ext=download(row,tmp,('https://x.com/' if site=='X' else IG) if jar else url)
+                ext=download(row,tmp,referer,index,expected)
                 path=ROOT/(prefix+'-%02d'%index+ext)
                 shutil.move(str(tmp),path)
                 saved.append(path)
@@ -1047,7 +1146,7 @@ def _run(text,callback_name=LEGACY_NAME):
         return ig_web(key,url,callback_name)
     if not saved:
         raise RuntimeError('저장할 수 있는 미디어가 없습니다.')
-    print(len(saved),'개 저장 완료 → 파일 > 나의 iPhone > a-Shell > MediaSave')
+    report_downloads(len(saved), expected)
     return saved
 
 MESSAGES={
@@ -1115,7 +1214,6 @@ def throttled(exc):
 
 # The browser helper has no folder access. Accept only a recent, locally started
 # job and download the media from its HTTPS CDN, without any account cookies.
-import time
 BRIDGE = Path.home() / 'Library' / 'Caches' / 'MediaSaveIG78'
 
 def pending(key,kind,callback_name=LEGACY_NAME):
@@ -1160,7 +1258,7 @@ def receive(data):
         tmp=Path(td)/'part'
         for i,(media,link) in enumerate(rows,1):
             try:
-                ext=download((media,link,None),tmp,IG)
+                ext=download((media,link,None),tmp,IG,i,len(rows))
                 tmp.rename(ROOT/(tag+str(i).zfill(3)+ext))
                 n+=1
             except Exception as e:
@@ -1170,6 +1268,7 @@ def receive(data):
     if not n:
         print('IG-STOP · 새로 저장된 파일이 없어 사진 앱으로 전달하지 않았습니다.')
         return 1
+    report_downloads(n, len(rows))
     link=IG+kind+'/'+key+'/'
     return to_photos(callback_name,tag,link,n)
 
@@ -1185,7 +1284,7 @@ def folder_test():
     folder_id()
     private_area(TASKS)
     installation_id()
-    print('IG-OK 7.8 · a-Shell 연결과 폴더 읽기·쓰기 정상',flush=True)
+    print('IG-OK 8.1 · a-Shell 연결과 폴더 읽기·쓰기 정상',flush=True)
     print('MediaSave 전체 파일 삭제 ·','항상 허용' if cleanup_enabled() else '매번 묻기',flush=True)
 
 def open_scriptable(params):
@@ -1283,7 +1382,7 @@ def main():
             raise SystemExit(1) from None
         return
     if arg=='--ig-test':
-        print('MediaSave 8.0 · 1/2 · Scriptable로 이동합니다.',flush=True)
+        print('MediaSave 8.1 · 1/2 · Scriptable로 이동합니다.',flush=True)
         print('Scriptable 연결 확인 · 계정이나 게시물에 접근하지 않습니다.',flush=True)
         if open_scriptable({'check':'1'}):
             raise SystemExit(1)
@@ -1300,9 +1399,9 @@ def main():
         with YoutubeDL(opts()):
             pass
         ROOT.mkdir(parents=True,exist_ok=True)
-        print('MediaSave 8.0 준비 완료 · yt-dlp',yt_dlp.version.__version__,ROOT)
+        print('MediaSave 8.1 준비 완료 · yt-dlp',yt_dlp.version.__version__,ROOT)
         print('저장 후 복귀 · MediaSave7 앱 열기 · Instagram, YouTube, X')
-        print('YouTube · 최고 해상도 우선')
+        print('다운로드 진행률 표시 · YouTube 최고 해상도 우선')
         previous=yt_quality()
         if previous:
             print('최근 YouTube MP4 ·',previous)
@@ -1312,6 +1411,7 @@ def main():
         return
     text=arg if arg.startswith('https://') else base64.b64decode(arg,validate=True).decode('utf8')
     files=run(text)
+    print('저장 위치 · 나의 iPhone → a-Shell → MediaSave',flush=True)
     if len(files)==1 and (sys.platform=='ios' or os.getenv('SHORTCUTS') or '/Containers/Data/Application/' in str(ROOT)):
         try:
             os.system('open '+shlex.quote(str(files[0])))

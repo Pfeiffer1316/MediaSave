@@ -11,8 +11,14 @@ python3 ~/Documents/MediaSave.py --check
 - **파일을 찾을 수 없음** — 파일 앱에서 `나의 iPhone → a-Shell → MediaSave.py`를 확인합니다. `MediaSave.py.txt`, `MediaSave 2.py`와 같이 이름이 바뀌지 않았는지 확인하세요.
 - **yt-dlp 모듈 오류** — a-Shell에서 `pip install -U --progress-bar off yt-dlp` 실행 후 다시 확인합니다.
 - **MediaSave7을 찾을 수 없음** — 설치된 보조 단축어 이름에 공백이나 숫자가 더 붙지 않았는지 확인합니다. 공유 없이 ‘앨범에 저장’을 한 번 실행하면 연결만 점검합니다.
-- **저장 요청 확인 필요 / 복귀 정보 오류** — `MediaSave7.shortcut`과 `MediaSave.py`를 같은 8.0 배포본으로 대치합니다.
+- **저장 요청 확인 필요 / 복귀 정보 오류** — `MediaSave7.shortcut`과 `MediaSave.py`를 8.1 전체 설치 ZIP에 있는 파일로 대치합니다.
 - **폴더 구성 오류** — 보조 단축어의 폴더 지정 위치는 `나의 iPhone → a-Shell → MediaSave`입니다. a-Shell mini, iCloud Drive, MediaSaveSessions는 선택하지 마세요.
+
+## 진행률 확인
+
+- **연결 확인 화면에 8.0 표시** — 보조 단축어의 버전입니다. a-Shell에서 위 명령을 실행해 `MediaSave 8.1 준비 완료`를 확인하세요.
+- **100% 후에도 작업 진행** — 영상과 음성을 따로 받거나 MP4 변환에 시간이 걸릴 수 있습니다. 사진 앱 전달 단계까지 a-Shell을 열어 두세요.
+- **일부 다운로드 성공** — 받은 파일 수를 확인하세요. 같은 게시물을 다시 공유하면 저장된 항목이 중복될 수 있습니다.
 
 ## Instagram
 
